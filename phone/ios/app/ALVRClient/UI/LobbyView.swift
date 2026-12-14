@@ -31,6 +31,7 @@ struct VRSettings {
     var lidarDepth: Float = 1          // passthrough depth: 0 fixed 1.5 m, 1 LiDAR scene average (steady), 2 LiDAR smoothed grid (stereo)
     var occlusion: Float = 1           // real things in front hide virtual content: 0 off, 1 people & hands (sharp), 2 LiDAR (everything, fuzzy)
     var handDistanceM: Float = 0.7     // stream only (no virtual depth): real things closer than this cut through
+    var camScale: Float = 0.78         // passthrough camera UV scale (lower = wider/zoomed, 1.0 = unscaled)
 
     var displayHz: Int { highRefresh > 0.5 ? 120 : 60 }
 
@@ -39,9 +40,9 @@ struct VRSettings {
     static var current = VRSettings.load()
 
     private static let keys = ["k1", "k2", "ipdMm", "screenToLensMm", "lensYOffsetMm", "fovLimitDeg", "eyeHeightM", "latencyMs", "reprojection", "highRefresh",
-                               "prediction", "passthrough", "keyMode", "keyTolerance", "lidarDepth", "occlusion", "handDistanceM"]
+                               "prediction", "passthrough", "keyMode", "keyTolerance", "lidarDepth", "occlusion", "handDistanceM", "camScale"]
     private static let paths: [WritableKeyPath<VRSettings, Float>] = [\.k1, \.k2, \.ipdMm, \.screenToLensMm, \.lensYOffsetMm, \.fovLimitDeg, \.eyeHeightM, \.latencyMs, \.reprojection, \.highRefresh,
-                                                                      \.prediction, \.passthrough, \.keyMode, \.keyTolerance, \.lidarDepth, \.occlusion, \.handDistanceM]
+                                                                      \.prediction, \.passthrough, \.keyMode, \.keyTolerance, \.lidarDepth, \.occlusion, \.handDistanceM, \.camScale]
 
     /// Bump when the lens defaults change for new lenses: phones that saved the old
     /// lens settings start from the new defaults once (the other settings are kept).
@@ -278,6 +279,7 @@ struct LobbyView: View {
                     Text("Magenta").tag(2)
                 }
                 SettingSlider(title: "Key tolerance", value: $vr.keyTolerance, range: 0...0.3, step: 0.01, format: "%.2f")
+                SettingSlider(title: "Camera scale (lower = wider)", value: $vr.camScale, range: 0.50...1.00, step: 0.02, format: "%.2f")
                 Text("Test mode shows a floating panel and two balls over the camera. With the stream, pixels in the see-through color show the room (issue #5).")
                     .fontWeight(.light)
             }
