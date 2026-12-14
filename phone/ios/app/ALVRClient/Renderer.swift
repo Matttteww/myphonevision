@@ -195,7 +195,7 @@ final class Renderer {
             let k = cam.intrinsics
             c.intrinsics = SIMD4<Float>(k.columns.0.x, k.columns.1.y, k.columns.2.x, k.columns.2.y)
             c.imageSize = SIMD4<Float>(cam.imageSize.x, cam.imageSize.y, 1.5, 1)
-            c.eyeCenter = SIMD4<Float>(headInCamera.columns.3.x, headInCamera.columns.3.y, headInCamera.columns.3.z, 0)
+            c.eyeCenter = SIMD4<Float>(headInCamera.columns.3.x, headInCamera.columns.3.y, headInCamera.columns.3.z, s.camScale)
             c.eyeRight = headInCamera.rotationOnly * SIMD4<Float>(s.ipdMm / 2000, 0, 0, 0)
             luma = CVMetalTextureGetTexture(y)!
             chroma = CVMetalTextureGetTexture(cbcr)!

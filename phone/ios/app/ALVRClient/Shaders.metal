@@ -154,8 +154,9 @@ static CameraSample cameraSample(EyeRay e, constant VRCameraUniforms &c,
     float3 p = eyeCam + dirCam * d;
     if (p.z > -1e-3) return s;
     float2 uv = projectToCamera(p, c);
-    // Mildly widen camera UV (0.88 = ~1.13x, sharp and natural, no dark vignette)
-    uv = (uv - 0.5) * 0.88 + 0.5;
+    // Live Camera scale slider from LobbyView (stored in c.eyeCenter.w)
+    float camScale = c.eyeCenter.w > 0.1 ? c.eyeCenter.w : 1.0;
+    uv = (uv - 0.5) * camScale + 0.5;
     if (any(uv < 0.0) || any(uv > 1.0)) return s;
     s.color = yuvToLinear(camLuma.sample(linearSampler, uv).r, camChroma.sample(linearSampler, uv).rg);
     // Occlusion, looked up at the same spot in the camera image: c.occlusion.w is
