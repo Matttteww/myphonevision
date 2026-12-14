@@ -1,0 +1,45 @@
+name: Build iPhoneVR (ALVRClient) Unsigned IPA
+on:
+  workflow_dispatch:
+jobs:
+  build-ios-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Check Xcode and Metal Toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -downloadComponent MetalToolchain || true
+      - name: Build ALVRClientCore.xcframework (Rust)
+        working-directory: phone/ios/app
+        run: |
+          chmod +x fetch_alvr.sh build_and_repack.sh repack_alvr_client.sh
+          ./build_and_repack.sh
+      - name: Build unsigned ALVRClient.app
+        working-directory: phone/ios/app
+        run: |
+          xcodebuild \
+            -project ALVRClient.xcodeproj \
+            -scheme ALVRClient \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            build
+      - name: Package ALVRClient.ipa
+        working-directory: phone/ios/app
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/ALVRClient.app Payload/
+          zip -r ALVRClient.ipa Payload
+          ls -lh ALVRClient.ipa
+      - name: Upload ALVRClient.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALVRClient-iOS-IPA
+          path: phone/ios/app/ALVRClient.ipa
+          retention-days: 30
