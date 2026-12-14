@@ -97,7 +97,7 @@ static bool frameUV(EyeRay e, constant VRFrameUniforms &f, thread float2 &uv) {
     int eye = e.eyeSign < 0.0 ? 0 : 1;
     float4 fov = f.fovTan[eye];
     float2 local = float2((t.x - fov.x) / (fov.y - fov.x), (fov.z - t.y) / (fov.z - fov.w));
-    if (any(local < 0.0) || any(local > 1.0)) return false;
+    if (any(local < 0.01) || any(local > 0.99)) return false;
     uv = float2((float(eye) + local.x) * 0.5, local.y);
     return true;
 }
@@ -154,8 +154,12 @@ static CameraSample cameraSample(EyeRay e, constant VRCameraUniforms &c,
     float3 p = eyeCam + dirCam * d;
     if (p.z > -1e-3) return s;
     float2 uv = projectToCamera(p, c);
+    // Gently scale camera UV to fill wide VR lenses (like Shinecon SC-G04C) with soft edge vignette
+    uv = (uv - 0.5) * 0.68 + 0.5;
     if (any(uv < 0.0) || any(uv > 1.0)) return s;
-    s.color = yuvToLinear(camLuma.sample(linearSampler, uv).r, camChroma.sample(linearSampler, uv).rg);
+    float2 edge = min(uv, 1.0 - uv);
+    float vig = smoothstep(0.0, 0.06, min(edge.x, edge.y));
+    s.color = yuvToLinear(camLuma.sample(linearSampler, uv).r, camChroma.sample(linearSampler, uv).rg) * vig;
     // Occlusion, looked up at the same spot in the camera image: c.occlusion.w is
     // 1 for ARKit's person matte (sharp, people and hands only), 2 for raw LiDAR.
     if (c.occlusion.x > 0.5 && dirCam.z < -1e-3) {
@@ -183,7 +187,15 @@ static float occlusionAlpha(CameraSample cam, float virtualDistance, constant VR
 // How opaque a stream pixel is: key-colored pixels (near-black or magenta) let the camera through.
 static float keyAlpha(float3 rgb, constant VRCameraUniforms &c) {
     float tolerance = c.key.y, softness = max(c.key.z, 1e-3);
-    if (c.key.x > 1.5) return smoothstep(tolerance, tolerance + softness, distance(rgb, float3(1.0, 0.0, 1.0)));
+    if (c.key.x > 1.5) {
+        // Brightness-independent magenta chroma key (handles bright #FF00FF, H.264 compression, and dark semi-transparent shadows)
+        float maxRB = max(rgb.r, rgb.b);
+        float minRB = min(rgb.r, rgb.b);
+        float magentaExcess = minRB - rgb.g;
+        float rbBalance = abs(rgb.r - rgb.b) / max(maxRB, 1e-3);
+        float isKey = smoothstep(0.06, 0.14, magentaExcess) * (1.0 - smoothstep(0.18 + tolerance, 0.35 + tolerance, rbBalance));
+        return 1.0 - isKey;
+    }
     if (c.key.x > 0.5) return smoothstep(tolerance, tolerance + softness, dot(rgb, float3(0.2126, 0.7152, 0.0722)));
     return 1.0;
 }
@@ -210,6 +222,14 @@ fragment half4 vrStreamYUV(TextureMappingVertex in [[ stage_in ]],
     if (!frameUV(e, f, uv)) return half4(half3(cam.color), 1.0);
     float3 color = yuvToLinear(lumaTexture.sample(linearSampler, uv).r, chromaTexture.sample(linearSampler, uv).rg);
     float alpha = passthrough ? keyAlpha(color, c) * occlusionAlpha(cam, c.occlusion.y, c) : 1.0;
+    if (passthrough && c.key.x > 1.5) {
+        // Suppress magenta spill on anti-aliased edges and semi-transparent UI shadows
+        float spill = max(0.0, min(color.r, color.b) - color.g);
+        float rbBalance = abs(color.r - color.b) / max(max(color.r, color.b), 1e-3);
+        float despillAmt = spill * (1.0 - smoothstep(0.25, 0.5, rbBalance));
+        color.r -= despillAmt;
+        color.b -= despillAmt;
+    }
     return half4(half3(mix(cam.color, color, alpha)), 1.0);
 }
 
