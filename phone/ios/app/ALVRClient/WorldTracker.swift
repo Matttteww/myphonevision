@@ -57,8 +57,11 @@ final class WorldTracker: NSObject, ARSessionDelegate {
 
         configuration = .init()
         configuration.planeDetection = .horizontal
-        // Ask for 60 frames/s explicitly (the default can come up at 30).
-        if let format = ARWorldTrackingConfiguration.supportedVideoFormats.first(where: { $0.framesPerSecond == 60 }) {
+        // Pick the highest-resolution 60 fps format (prefers full 4:3 sensor like 1920x1440 over cropped 16:9).
+        let formats60 = ARWorldTrackingConfiguration.supportedVideoFormats.filter { $0.framesPerSecond == 60 }
+        if let format = formats60.max(by: {
+            ($0.imageResolution.width * $0.imageResolution.height) < ($1.imageResolution.width * $1.imageResolution.height)
+        }) {
             configuration.videoFormat = format
         }
         // AR passthrough extras, only when used (heat): LiDAR depth (depth modes, LiDAR

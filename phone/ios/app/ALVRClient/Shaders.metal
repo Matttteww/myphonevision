@@ -154,12 +154,10 @@ static CameraSample cameraSample(EyeRay e, constant VRCameraUniforms &c,
     float3 p = eyeCam + dirCam * d;
     if (p.z > -1e-3) return s;
     float2 uv = projectToCamera(p, c);
-    // Gently scale camera UV to fill wide VR lenses (like Shinecon SC-G04C) with soft edge vignette
-    uv = (uv - 0.5) * 0.68 + 0.5;
+    // Mildly widen camera UV (0.88 = ~1.13x, sharp and natural, no dark vignette)
+    uv = (uv - 0.5) * 0.88 + 0.5;
     if (any(uv < 0.0) || any(uv > 1.0)) return s;
-    float2 edge = min(uv, 1.0 - uv);
-    float vig = smoothstep(0.0, 0.06, min(edge.x, edge.y));
-    s.color = yuvToLinear(camLuma.sample(linearSampler, uv).r, camChroma.sample(linearSampler, uv).rg) * vig;
+    s.color = yuvToLinear(camLuma.sample(linearSampler, uv).r, camChroma.sample(linearSampler, uv).rg);
     // Occlusion, looked up at the same spot in the camera image: c.occlusion.w is
     // 1 for ARKit's person matte (sharp, people and hands only), 2 for raw LiDAR.
     if (c.occlusion.x > 0.5 && dirCam.z < -1e-3) {
